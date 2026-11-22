@@ -41,6 +41,7 @@ function ensureQuickLevels(){
     const t=tankById(row.tankId);
     if(row.level==='' || row.level===null || row.level===undefined) row.level=String(t?.m ?? 0);
     if(row.target==='' || row.target===null || row.target===undefined) row.target=String(t?.maxM ?? 0);
+    if(row.rate===undefined || row.rate===null) row.rate=String(tankProduction(t));
   });
 }
 function renderQuick(){
@@ -52,6 +53,9 @@ function renderQuick(){
     return `<div class="quick-row">
       <label>Δεξαμενή
         <select data-quick-i="${i}" data-quick-k="tankId">${displayOrder.map(id=>`<option value="${id}" ${id===row.tankId?'selected':''}>${id}</option>`).join('')}</select>
+      </label>
+      <label>Παραγωγή (kg/hr)
+        <input class="quick-rate" data-quick-i="${i}" data-quick-k="rate" type="text" inputmode="decimal" value="${row.rate}" placeholder="${tankProduction(t)}">
       </label>
       <label>Στάθμη (m)
         <input class="quick-level" data-quick-i="${i}" data-quick-k="level" type="text" inputmode="decimal" value="${row.level}" placeholder="${t?.m ?? 0}">
@@ -72,6 +76,7 @@ function renderQuick(){
       const selected=tankById(e.target.value);
       quickState.rows[i].level=String(selected?.m ?? 0);
       quickState.rows[i].target=String(selected?.maxM ?? 0);
+      quickState.rows[i].rate=String(tankProduction(selected));
     }
     saveQuickState();
     if(k==='tankId') renderQuick();
@@ -94,7 +99,7 @@ function calculateQuick(){
   });
   entries.sort((a,b)=>a.order-b.order || a.rowIndex-b.rowIndex);
   if(!entries.length){out.innerHTML='<div class="quick-empty">Βάλε τουλάχιστον μία σειρά, π.χ. 1-3.</div>';return;}
-  if(entries.some(e=>tankProduction(e.t)<=0)){out.innerHTML='<div class="quick-empty">Συμπλήρωσε θετική παραγωγή kg/hr στις επιλεγμένες δεξαμενές.</div>';return;}
+  if(entries.some(e=>!Number.isFinite(num(e.row.rate)) || num(e.row.rate)<=0)){out.innerHTML='<div class="quick-empty">Συμπλήρωσε θετική παραγωγή kg/hr στις επιλεγμένες δεξαμενές.</div>';return;}
   const seen={}; let elapsed=0; const results=[];
   for(const e of entries){
     seen[e.t.id]=(seen[e.t.id]||0)+1;
@@ -103,10 +108,11 @@ function calculateQuick(){
     const requestedTarget=Math.max(0,num(e.row.target));
     const targetM=Math.min(Math.max(0,num(e.t.maxM)), requestedTarget);
     const tons=Math.max(0,(targetM-startM)*num(e.t.tnm));
-    const hours=tons/(tankProduction(e.t)/1000);
+    const rate=num(e.row.rate);
+    const hours=tons/(rate/1000);
     elapsed+=hours;
     const end=new Date(start.getTime()+elapsed*3600000);
-    results.push({order:e.order,id:e.t.id,occurrence,startM,targetM,tons,hours,end,rate:tankProduction(e.t)});
+    results.push({order:e.order,id:e.t.id,occurrence,startM,targetM,tons,hours,end,rate});
   }
   out.innerHTML=results.map(r=>`<div class="quick-result-row">
     <span class="badge">${r.order}</span>
@@ -423,7 +429,7 @@ qs('resetBtn').onclick=()=>{
 };
 qs('quickAddBtn').onclick=()=>{
   const id=displayOrder.find(id=>!quickState.rows.some(r=>r.tankId===id)) || 'Z1';
-  quickState.rows.push({tankId:id,level:String(tankById(id)?.m ?? 0),target:String(tankById(id)?.maxM ?? 0),orders:''});
+  quickState.rows.push({tankId:id,level:String(tankById(id)?.m ?? 0),target:String(tankById(id)?.maxM ?? 0),rate:String(tankProduction(tankById(id))),orders:''});
   saveQuickState(); renderQuick();
 };
 qs('quickCalcBtn').onclick=()=>{ saveQuickState(); calculateQuick(); };

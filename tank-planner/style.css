@@ -53,7 +53,7 @@ button{background:var(--purple);color:white;border:0;font-weight:800} button.sec
 .quick-add{background:#173b5f;white-space:nowrap;padding:7px 10px;min-height:36px;font-size:13px}
 .quick-help{background:#edf6ff;border:1px solid #c9dff3;border-radius:8px;padding:8px;font-size:12px;line-height:1.4;color:#29465f;margin-bottom:9px}
 .quick-rows{display:grid;gap:8px}
-.quick-row{display:grid;grid-template-columns:1fr .82fr .82fr .82fr 38px;gap:6px;align-items:end;padding:8px;border:1px solid #d6e2ec;border-radius:10px;background:#fff}
+.quick-row{display:grid;grid-template-columns:1fr 1.1fr .82fr .82fr .82fr 38px;gap:6px;align-items:end;padding:8px;border:1px solid #d6e2ec;border-radius:10px;background:#fff}
 .quick-row label{font-size:11px}
 .quick-row input,.quick-row select{min-width:0;width:100%;font-size:14px;padding:7px;min-height:38px;background:#fff}
 .quick-row .quick-level,.quick-row .quick-target{background:#fff7a6}
@@ -102,3 +102,5 @@ button{background:var(--purple);color:white;border:0;font-weight:800} button.sec
 .quick-row .quick-target{font-weight:700}
 
 .production-note{width:100%;padding:10px 12px;border-radius:10px;background:#e8f3ff;color:#163c5e;font-size:14px;}
+
+.quick-row .quick-rate{background:#fff7a6;font-weight:700}
