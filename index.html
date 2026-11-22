@@ -10,7 +10,7 @@
   <title>Πρόγραμμα πλήρωσης δεξαμενών Hypochlorite / HCl</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="styles.css?v=6.4.3" />
-</head>
+<style>.kc-rate-group{grid-column:1/-1;padding:12px;border:1px solid #cbd5e1;border-radius:12px}.kc-rate-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:9px;margin:10px 0}.kc-rate-grid label{display:flex;flex-direction:column;gap:4px}.kc-rate-grid input{width:100%;min-width:0;box-sizing:border-box;padding:9px;font-size:16px}.kc-rate-group small{display:block;color:#64748b}</style></head>
 <body>
 <header class="topbar">
   <div><h1>Πρόγραμμα πλήρωσης δεξαμενών Hypochlorite / HCl <small class="version-badge">Kapachim_Calendar v3.7</small></h1><p>Κοινόχρηστη εφαρμογή — οι φωτογραφίες δεν αποθηκεύονται.</p></div>
@@ -84,17 +84,17 @@
         <h3>Γρήγορη πρόβλεψη γεμίσματος εβδομάδας</h3>
         <p>Συμπλήρωσε τα πραγματικά μέτρα στον πίνακα δεξαμενών παρακάτω. Εδώ επιλέγεις πού γεμίζεις τώρα και τη σειρά αλλαγής.</p>
         <div class="kc-fields">
-          <label>Παραγωγή (kg/h)<input id="kcRate" type="text" inputmode="decimal" placeholder="π.χ. 6824"></label>
+          <div class="kc-rate-group"><strong>Παραγωγή ανά δεξαμενή (kg/hr)</strong><div id="kcTankRates" class="kc-rate-grid"></div><small>Γράψε διαφορετική παραγωγή για κάθε δεξαμενή που υπολογίζεις.</small></div>
           <label>Από (ημερομηνία / ώρα)<input id="kcStart" type="datetime-local"></label>
           <label>Μέχρι (ημερομηνία / ώρα)<input id="kcEnd" type="datetime-local"></label>
           <label>Βυτία συνολικά (24,5 tn/βυτίο)<input id="kcTrucks" type="number" min="0" step="1" value="0"></label>
           <label>Γεμίζω τώρα τη δεξαμενή<select id="kcCurrent"></select></label>
           <label>Σειρά αλλαγής δεξαμενών<select id="kcOrder"><option value="forward">Z1 → Z2 → Z3 → D1 → D2</option><option value="custom">Δική μου σειρά (παρακάτω)</option></select></label>
-          <label id="kcCustomWrap" hidden>Σειρά, χωρισμένη με κόμμα<input id="kcCustom" type="text" value="Z1,Z2,Z3,D1,D2" placeholder="Z2,Z3,D1,Z1,D2"></label>
+          <label id="kcCustomWrap" hidden>Επιλεγμένες δεξαμενές με τη σειρά που θα γεμίσουν (χωρισμένες με κόμμα)<input id="kcCustom" type="text" value="Z1,Z2,Z3,D1,D2" placeholder="Z2,Z3,D1,Z1,D2"></label>
         </div>
         <div class="kc-actions"><button type="button" id="kcNow">Τώρα (έναρξη)</button><button type="button" id="kcCalc">Υπολογισμός</button><button type="button" id="kcClear">Καθαρισμός πρόβλεψης</button></div>
         <div id="kcResults" aria-live="polite"></div>
-        <p class="kc-note">Οι αλλαγές υπολογίζονται διαδοχικά, με όλη την παραγωγή σε μία δεξαμενή κάθε φορά. Τα βυτία αφαιρούνται μόνο από το τελικό συνολικό ισοζύγιο, επειδή δεν έχουν δηλωθεί ώρες και δεξαμενές φόρτωσης. Επομένως οι ώρες αλλαγής δεν λαμβάνουν υπόψη φορτώσεις. Δεν αποτελεί οδηγία λειτουργίας της μονάδας.</p>
+        <p class="kc-note">Οι αλλαγές υπολογίζονται διαδοχικά, με τα ξεχωριστά kg/hr κάθε δεξαμενής. Για δύο μόνο δεξαμενές επίλεξε «Δική μου σειρά» και γράψε π.χ. Z2,D2. Τα βυτία αφαιρούνται μόνο από το τελικό συνολικό ισοζύγιο, επειδή δεν έχουν δηλωθεί ώρες και δεξαμενές φόρτωσης. Επομένως οι ώρες αλλαγής δεν λαμβάνουν υπόψη φορτώσεις. Δεν αποτελεί οδηγία λειτουργίας της μονάδας.</p>
       </div>
       <div class="weekly-actions"><button type="button" id="weeklyClearAll">Καθαρισμός εβδομαδιαίου</button></div><div class="excel-dashboard">
         <div class="excel-sheet-box excel-tanks"><h3>ΔΕΞΑΜΕΝΕΣ</h3><div class="excel-scroll"><table class="excel-grid"><thead><tr><th>Δεξαμενή</th><th>Μέγιστο ύψος (m)</th><th>tn / μέτρο</th><th>Πραγματικά μέτρα (m)</th><th>Στόχος (m)</th><th>Ποσότητα (tn)</th><th>Μέτρα έως στόχο</th><th>Τόνοι έως στόχο</th><th>Πλήρωση στόχου*</th><th>Πλήρωση MAX*</th></tr></thead><tbody id="productionTankGrid"></tbody><tfoot><tr><th colspan="5">ΣΥΝΟΛΑ</th><th id="weeklyTankTotal">0,00</th><th id="weeklyFreeMeters">0,00</th><th id="weeklyFreeTotal">0,00</th><th colspan="2">—</th></tr></tfoot></table></div></div>
@@ -211,6 +211,6 @@
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script src="app.js?v=6.3.0"></script><script src="weekly-production.js?v=6.4.0"></script>
-<script src="weekly-simulator.js?v=6.4.0"></script>
+<script src="weekly-simulator.js?v=6.4.1"></script>
 <script src="hcl-calculator.js?v=3.7"></script>
 </body></html>
