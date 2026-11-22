@@ -100,3 +100,5 @@ button{background:var(--purple);color:white;border:0;font-weight:800} button.sec
 
 /* v4.4: στόχος δεξαμενής στον γρήγορο υπολογισμό */
 .quick-row .quick-target{font-weight:700}
+
+.production-note{width:100%;padding:10px 12px;border-radius:10px;background:#e8f3ff;color:#163c5e;font-size:14px;}

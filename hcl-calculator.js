@@ -11,7 +11,7 @@ function calc(){let rate=num('hclRate'),level=num('hclLevel1'),pct=num('hclLevel
  $('hclError').textContent='';
  let meters=3.5-level,tons=meters*10.15*2,active=mode==='both',hours=active&&rate>0?tons*1000/rate:null;
  let eta=meters===0?'Ήδη γεμάτες':hours!==null?date(start.getTime()+hours*3600000):'—';
- $('hclTankQuick').innerHTML=tile('Απομένουν',fmt(meters)+' m')+tile('Απομένουν συνολικά',fmt(tons,3)+' tn')+tile('Χρόνος πλήρωσης',meters===0?'0 ώρες':hours===null?'—':fmt(hours)+' ώρες')+tile('Γεμίζουν στις',eta);
+ $('hclTankQuick').innerHTML=tile('Έχουν τώρα συνολικά',fmt(level*10.15*2,3)+' tn')+tile('Απομένουν',fmt(meters)+' m')+tile('Απομένουν συνολικά',fmt(tons,3)+' tn')+tile('Χρόνος πλήρωσης',meters===0?'0 ώρες':hours===null?'—':fmt(hours)+' ώρες')+tile('Γεμίζουν στις',eta);
  let currentTons=pct/100*10*density,targetTons=target/100*10*density,td=Math.max(0,targetTons-currentTons),left=Math.max(0,target-pct),hd=mode==='d'&&rate>0?td*1000/rate:null;
  $('hclDQuick').innerHTML=tile('Τώρα',fmt(currentTons,3)+' tn')+tile('Στόχος',fmt(targetTons,3)+' tn')+tile('Απομένουν',fmt(left)+'%')+tile('Λείπουν',fmt(td,3)+' tn')+tile('Χρόνος πλήρωσης',td===0?'0 ώρες':hd===null?'—':fmt(hd)+' ώρες')+tile('Γεμίζει στις',td===0?'Στον στόχο':hd===null?'—':date(start.getTime()+hd*3600000));
 }

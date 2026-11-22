@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="style.css?v=4.4-layout" />
+  <link rel="stylesheet" href="style.css?v=4.5-per-tank" />
   <title>Πρόγραμμα Δεξαμενών Υποχλωριώδους Νατρίου</title>
 </head>
 <body>
@@ -21,7 +21,8 @@
 
   <main>
     <section class="panel top-panel">
-      <label>Παραγωγή kg/hr
+      <div class="production-note">Η πρόβλεψη χρησιμοποιεί πλέον τα <b>kg/hr κάθε δεξαμενής</b> (Z1–D3). Τα συμπληρώνεις στις κάρτες παρακάτω. Η γενική παραγωγή παραμένει για συμβατότητα.</div>
+      <label>Γενική παραγωγή (παλιά ρύθμιση) kg/hr
         <input id="production" type="text" inputmode="text" placeholder="π.χ. 6824 ή 6824,5" />
       </label>
       <label>Ημερομηνία / Ώρα έναρξης
@@ -40,7 +41,7 @@
           <button id="globalTankerMinus1" class="secondary" type="button">-1</button>
           <button id="globalTankerClear" class="secondary" type="button">Μηδέν</button>
         </div>
-        <small>Υπολογίζονται ως συνολική έξοδος βυτίων, χωρίς να δηλώνεις από ποια δεξαμενή θα παρθεί το υλικό.</small>
+        <small>Καταγράφονται ως προγραμματισμένες φορτώσεις. Χωρίς ώρα και δεξαμενή φόρτωσης δεν επηρεάζουν την πρόβλεψη πλήρωσης.</small>
       </div>
     </section>
 
@@ -70,7 +71,7 @@
     </div>
 
     <section class="summary two">
-      <div><span>Σύνολο με προσθήκη βυτίων</span><strong id="totalNow">-</strong></div>
+      <div><span>Τρέχον απόθεμα & προγραμματισμένα βυτία</span><strong id="totalNow">-</strong></div>
       <div><span>Πότε φτάνουν όλοι οι στόχοι</span><strong id="allFullTime">-</strong></div>
     </section>
 
@@ -87,6 +88,6 @@
 
   </main>
 
-  <script src="app.js?v=4.4-layout"></script>
+  <script src="app.js?v=4.5-per-tank"></script>
 </body>
 </html>
