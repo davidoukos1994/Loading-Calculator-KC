@@ -104,3 +104,7 @@ button{background:var(--purple);color:white;border:0;font-weight:800} button.sec
 .production-note{width:100%;padding:10px 12px;border-radius:10px;background:#e8f3ff;color:#163c5e;font-size:14px;}
 
 .quick-row .quick-rate{background:#fff7a6;font-weight:700}
+
+/* v4.3: keep production field legible in quick calculator */
+.quick-row .quick-rate{background:#ffeb79!important;border:2px solid #d7a700!important;font-weight:800!important}
+@media(min-width:851px){.top-workspace{grid-template-columns:minmax(440px, 520px) minmax(0,1fr)}.quick-row{grid-template-columns: .9fr 1.3fr .85fr .85fr .85fr 30px;gap:4px;padding:6px}.quick-row label{font-size:10px}.quick-row input,.quick-row select{padding:5px;font-size:13px}}
