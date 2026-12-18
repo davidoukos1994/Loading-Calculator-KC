@@ -1,6 +1,48 @@
 const TANKER_TONS = 24.5;
 const DEFAULT_TANK_PRODUCTION = {Z1:5900,Z2:5900,Z3:5900,D1:5900,D2:5766,D3:5900};
-function tankProduction(t){ return num(t.productionKgHr ?? DEFAULT_TANK_PRODUCTION[t.id] ?? state.production); }
+function tankProduction(t, fillNo=1){
+  const second=String(t.productionKgHr2 ?? '').trim();
+  return fillNo===2 && second!=='' ? num(second) : num(t.productionKgHr ?? DEFAULT_TANK_PRODUCTION[t.id] ?? state.production);
+}
+function countTankers(v){return Math.max(0,Math.floor(num(v)));}
+function attr(v){return String(v??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+// Κοινός υπολογισμός ισοζυγίου μάζας. Μόνο η ρητά δηλωμένη
+// ταυτόχρονη εκροή απαιτεί παραγωγή στην αντίστοιχη πλήρωση.
+function calculateTimeline(entries,start){
+  let elapsed=0, blocked=!Number.isFinite(start.getTime());
+  return entries.map(e=>{
+    const simultaneous=countTankers(e.simultaneous);
+    const fillMiss=Math.max(0,(e.targetM-e.startM)*e.tnm);
+    const tankerExtra=simultaneous*TANKER_TONS;
+    const miss=fillMiss+tankerExtra;
+    const invalid=!(e.tnm>0 && e.targetM>0 && Number.isFinite(miss)) || (miss>0 && !(e.rate>0));
+    const h=invalid?null:miss===0?0:miss/(e.rate/1000);
+    if(invalid) blocked=true;
+    if(!blocked) elapsed+=h;
+    return {...e,fillMiss,tankerExtra,simultaneous,miss,h,elapsed,end:blocked?null:new Date(start.getTime()+elapsed*3600000),invalid};
+  });
+}
+function sequenceIssues(entries){
+  const counts=new Map();
+  entries.forEach(e=>counts.set(e.order,(counts.get(e.order)||0)+1));
+  const orders=[...counts.keys()].sort((a,b)=>a-b);
+  const missing=[]; let expected=1;
+  for(const order of orders){
+    if(order>expected) missing.push(order===expected+1?String(expected):`${expected}–${order-1}`);
+    expected=order+1;
+  }
+  const duplicate=orders.filter(n=>counts.get(n)>1);
+  const issues=[];
+  if(missing.length) issues.push('Λείπει η σειρά: '+missing.join(', ')+'.');
+  if(duplicate.length) issues.push('Διπλή σειρά: '+duplicate.join(', ')+'.');
+  return issues;
+}
+function issuesHTML(issues){
+  return issues.length?`<div class="schedule-warning" role="status"><b>Έλεγξε το πρόγραμμα</b><br>${issues.join(' ')}<br>Οι εμφανιζόμενες ώρες είναι προσωρινές — η πρόβλεψη δεν είναι πλήρης.</div>`:'';
+}
+function eta(r){return r.end?dateFmt(r.end):'— Δεν υπολογίζεται';}
+
 
 const displayOrder = ['Z1','Z2','Z3','D1','D2','D3'];
 
@@ -42,6 +84,7 @@ function ensureQuickLevels(){
     if(row.level==='' || row.level===null || row.level===undefined) row.level=String(t?.m ?? 0);
     if(row.target==='' || row.target===null || row.target===undefined) row.target=String(t?.maxM ?? 0);
     if(row.rate===undefined || row.rate===null) row.rate=String(tankProduction(t));
+    if(row.simultaneous===undefined || row.simultaneous===null) row.simultaneous=0;
   });
 }
 function renderQuick(){
@@ -55,17 +98,23 @@ function renderQuick(){
         <select data-quick-i="${i}" data-quick-k="tankId">${displayOrder.map(id=>`<option value="${id}" ${id===row.tankId?'selected':''}>${id}</option>`).join('')}</select>
       </label>
       <label>Παραγωγή (kg/hr)
-        <input class="quick-rate" data-quick-i="${i}" data-quick-k="rate" type="text" inputmode="decimal" value="${row.rate}" placeholder="${tankProduction(t)}">
+        <input class="quick-rate" data-quick-i="${i}" data-quick-k="rate" type="text" inputmode="decimal" value="${attr(row.rate)}" placeholder="${tankProduction(t)}">
       </label>
       <label>Στάθμη (m)
-        <input class="quick-level" data-quick-i="${i}" data-quick-k="level" type="text" inputmode="decimal" value="${row.level}" placeholder="${t?.m ?? 0}">
+        <input class="quick-level" data-quick-i="${i}" data-quick-k="level" type="text" inputmode="decimal" value="${attr(row.level)}" placeholder="${t?.m ?? 0}">
       </label>
       <label>Στόχος (m)
-        <input class="quick-target" data-quick-i="${i}" data-quick-k="target" type="text" inputmode="decimal" value="${row.target ?? t?.maxM ?? ''}" placeholder="${t?.maxM ?? 0}">
+        <input class="quick-target" data-quick-i="${i}" data-quick-k="target" type="text" inputmode="decimal" value="${attr(row.target ?? t?.maxM ?? '')}" placeholder="${t?.maxM ?? 0}">
       </label>
       <label>Σειρές
-        <input data-quick-i="${i}" data-quick-k="orders" type="text" inputmode="text" autocapitalize="off" spellcheck="false" value="${row.orders}" placeholder="π.χ. 1,3">
+        <input data-quick-i="${i}" data-quick-k="orders" type="text" inputmode="text" autocapitalize="off" spellcheck="false" value="${attr(row.orders)}" placeholder="π.χ. 1,3">
       </label>
+      <div class="quick-sim">
+        <label>Ταυτόχρονα βυτία ανά σειρά
+          <input data-quick-i="${i}" data-quick-k="simultaneous" type="text" inputmode="numeric" value="${attr(row.simultaneous)}">
+        </label>
+        <button type="button" class="sim-btn" data-quick-sim="${i}">+1 ταυτόχρονο βυτίο</button>
+      </div>
       <button class="quick-remove" data-quick-remove="${i}" type="button" title="Αφαίρεση">×</button>
     </div>`;
   }).join('');
@@ -77,10 +126,16 @@ function renderQuick(){
       quickState.rows[i].level=String(selected?.m ?? 0);
       quickState.rows[i].target=String(selected?.maxM ?? 0);
       quickState.rows[i].rate=String(tankProduction(selected));
+      quickState.rows[i].simultaneous=0;
     }
     saveQuickState();
     if(k==='tankId') renderQuick();
+    calculateQuick();
   }));
+  root.querySelectorAll('[data-quick-sim]').forEach(btn=>btn.onclick=()=>{
+    const i=Number(btn.dataset.quickSim); quickState.rows[i].simultaneous=countTankers(quickState.rows[i].simultaneous)+1;
+    saveQuickState(); renderQuick(); calculateQuick();
+  });
   root.querySelectorAll('[data-quick-remove]').forEach(btn=>btn.addEventListener('click',()=>{
     quickState.rows.splice(Number(btn.dataset.quickRemove),1);
     if(!quickState.rows.length) quickState.rows.push({tankId:'Z1',level:String(tankById('Z1')?.m ?? 0),target:String(tankById('Z1')?.maxM ?? 0),orders:'1'});
@@ -99,27 +154,25 @@ function calculateQuick(){
   });
   entries.sort((a,b)=>a.order-b.order || a.rowIndex-b.rowIndex);
   if(!entries.length){out.innerHTML='<div class="quick-empty">Βάλε τουλάχιστον μία σειρά, π.χ. 1-3.</div>';return;}
-  if(entries.some(e=>!Number.isFinite(num(e.row.rate)) || num(e.row.rate)<=0)){out.innerHTML='<div class="quick-empty">Συμπλήρωσε θετική παραγωγή kg/hr στις επιλεγμένες δεξαμενές.</div>';return;}
-  const seen={}; let elapsed=0; const results=[];
-  for(const e of entries){
-    seen[e.t.id]=(seen[e.t.id]||0)+1;
-    const occurrence=seen[e.t.id];
-    const startM=occurrence===1 ? Math.max(0,num(e.row.level)) : 0;
-    const requestedTarget=Math.max(0,num(e.row.target));
-    const targetM=Math.min(Math.max(0,num(e.t.maxM)), requestedTarget);
-    const tons=Math.max(0,(targetM-startM)*num(e.t.tnm));
-    const rate=num(e.row.rate);
-    const hours=tons/(rate/1000);
-    elapsed+=hours;
-    const end=new Date(start.getTime()+elapsed*3600000);
-    results.push({order:e.order,id:e.t.id,occurrence,startM,targetM,tons,hours,end,rate});
-  }
-  out.innerHTML=results.map(r=>`<div class="quick-result-row">
+  const seen={};
+  const issues=sequenceIssues(entries);
+  const normalized=entries.map(e=>{
+    const occurrence=seen[e.t.id]=(seen[e.t.id]||0)+1;
+    return {order:e.order,id:e.t.id,occurrence,
+      startM:occurrence===1?Math.max(0,num(e.row.level)):0,
+      targetM:clamp(num(e.row.target),0,Math.max(0,num(e.t.maxM))),
+      tnm:num(e.t.tnm),rate:num(e.row.rate),simultaneous:e.row.simultaneous};
+  });
+  const results=calculateTimeline(normalized,start);
+  if(results.some(r=>r.invalid)) issues.push('Συμπλήρωσε έγκυρο στόχο, tn/m και θετική παραγωγή.');
+  out.innerHTML=issuesHTML(issues)+results.map(r=>`<div class="quick-result-row">
     <span class="badge">${r.order}</span>
-    <div><b>${r.id} — ${r.occurrence}η πλήρωση</b>: ${dateFmt(r.end)}
-      <small>${fmt(r.startM,2)}m → ${fmt(r.targetM,2)}m · ${fmt(r.tons,2)} tn · ${fmt(r.rate,0)} kg/hr · ${dur(r.hours)}</small>
+    <div><b>${r.id} — ${r.occurrence}η πλήρωση</b>: ${eta(r)}
+      <small>${fmt(r.startM,2)}m → ${fmt(r.targetM,2)}m · ${fmt(r.miss,2)} tn · ${fmt(r.rate,0)} kg/hr · ${r.h===null?'—':dur(r.h)}</small>
+      ${r.simultaneous?`<small class="sim-detail">Ταυτόχρονα: ${r.simultaneous} × 24,5 tn (+${fmt(r.tankerExtra,2)} tn παραγωγής)</small>`:''}
     </div>
   </div>`).join('');
+
 }
 
 function qs(id){return document.getElementById(id)}
@@ -133,7 +186,7 @@ function num(v){
 function fmt(n,d=2){ return Number(n).toLocaleString('el-GR',{minimumFractionDigits:d,maximumFractionDigits:d}); }
 function toLocalInput(date){ const z=new Date(date.getTime()-date.getTimezoneOffset()*60000); return z.toISOString().slice(0,16); }
 function dateFmt(date){ return date.toLocaleString('el-GR',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false,hourCycle:'h23'}); }
-function dur(hours){ if(!isFinite(hours)||hours<=0) return '0ω 00λ'; const h=Math.floor(hours); const m=Math.round((hours-h)*60); return `${h}ω ${String(m).padStart(2,'0')}λ`; }
+function dur(hours){ if(!isFinite(hours)||hours<=0) return '0ω 00λ'; const total=Math.round(hours*60); const h=Math.floor(total/60); const m=total%60; return `${h}ω ${String(m).padStart(2,'0')}λ`; }
 function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 function load(){
   try{
@@ -159,6 +212,9 @@ function normalizeState(s){
       ...t,
       productionKgHr: t.productionKgHr ?? String(DEFAULT_TANK_PRODUCTION[id]),
       tankers: t.tankers ?? 0,
+      simultaneous1: t.simultaneous1 ?? 0,
+      simultaneous2: t.simultaneous2 ?? 0,
+      productionKgHr2: t.productionKgHr2 ?? '',
       targets: t.targets ?? '',
       fillOrder1: t.fillOrder1 ?? '',
       fillTarget1: t.fillTarget1 ?? '',
@@ -197,7 +253,7 @@ function explicitFillPlans(t){
     // Αν έχει δοθεί σειρά αλλά όχι στόχος, θεωρούμε αυτόματα στόχο το MAX της δεξαμενής.
     // Έτσι αρκεί να βάλεις πραγματικά m + σειρά και το πρόγραμμα βγάζει αποτέλεσμα.
     const target = targetRaw ? clamp(num(targetRaw), 0, maxM) : maxM;
-    if(Number.isFinite(order) && order > 0 && target > 0){
+    if(Number.isInteger(order) && order > 0 && target > 0){
       plans.push({order, targetM: target, fillNo: n, explicit: true});
     }
   });
@@ -206,7 +262,7 @@ function explicitFillPlans(t){
 
 function fillPlans(t){
   const explicit = explicitFillPlans(t);
-  if(explicit.length) return explicit;
+  if(explicit.length || [1,2].some(n=>String(t['fillOrder'+n]??'').trim()!=='')) return explicit;
 
   // Παλιά λειτουργία: Σειρά + Στόχοι m.
   // Αν οι στόχοι είναι ίδιοι σε πλήθος με τις σειρές, τους αντιστοιχίζουμε ένας-προς-έναν.
@@ -231,7 +287,7 @@ function tankCalc(t){
   const maxT = Math.max(0, num(t.maxM) * num(t.tnm));
   const curM = Math.max(0,num(t.m));
   const curT = Math.max(0, curM * num(t.tnm));
-  const tankerCount = Math.max(0, Math.floor(num(t.tankers)));
+  const tankerCount = countTankers(t.tankers);
   const tankerT = tankerCount * TANKER_TONS;
   // Η πραγματική στάθμη παραμένει ανεπηρέαστη από μελλοντικές φορτώσεις.
   // Η επιπλέον παραγωγή για βυτία υπολογίζεται μόνο σε ενεργή πλήρωση.
@@ -243,7 +299,7 @@ function tankCalc(t){
   const pct = maxT > 0 ? Math.min(100, (curT/maxT)*100) : 0;
   const prod = tankProduction(t);
   const hours = prod > 0 ? missT / (prod/1000) : 0;
-  return {maxT, curM, curT, tankerCount, tankerT, displayT, displayM, missT, pct, hours, lastTargetM};
+  return {maxT, curM, curT, tankerCount, tankerT, displayT, displayM, missT, pct, hours, lastTargetM, simultaneousCount:countTankers(t.simultaneous1)+countTankers(t.simultaneous2)};
 }
 
 function render(){
@@ -264,34 +320,36 @@ function render(){
           <div class="tank-text"><div>${t.id}</div><div>${fmt(c.displayT,1)} tn</div><div>${fmt(c.displayM,2)} m</div></div>
         </div>
         <div class="fields">
-          <label>Max m<input data-i="${i}" data-k="maxM" type="text" inputmode="text" value="${t.maxM}"></label>
-          <label>Πραγματικά m<input data-i="${i}" data-k="m" type="text" inputmode="text" value="${t.m}"></label>
-          <label>Παραγωγή (kg/hr)<input data-i="${i}" data-k="productionKgHr" type="text" inputmode="decimal" value="${t.productionKgHr ?? DEFAULT_TANK_PRODUCTION[t.id]}"></label>
-          <label>tn / m<input data-i="${i}" data-k="tnm" type="text" inputmode="text" value="${t.tnm}"></label>
-          <label>1η σειρά<input data-i="${i}" data-k="fillOrder1" type="text" inputmode="numeric" placeholder="π.χ. 1" value="${t.fillOrder1 ?? ''}"></label>
-          <label>1ος στόχος m<input data-i="${i}" data-k="fillTarget1" type="text" inputmode="text" placeholder="π.χ. 2,0" value="${t.fillTarget1 ?? ''}"></label>
-          <label>2η σειρά<input data-i="${i}" data-k="fillOrder2" type="text" inputmode="numeric" placeholder="π.χ. 5" value="${t.fillOrder2 ?? ''}"></label>
-          <label>2ος στόχος m<input data-i="${i}" data-k="fillTarget2" type="text" inputmode="text" placeholder="π.χ. 6,2" value="${t.fillTarget2 ?? ''}"></label>
-          <label>Βυτία x ${fmt(TANKER_TONS,1)}tn<input data-i="${i}" data-k="tankers" type="text" inputmode="numeric" value="${t.tankers}"></label>
-          <label>Παλιά σειρά<input data-i="${i}" data-k="order" type="text" inputmode="numeric" placeholder="π.χ. 1-5" value="${t.order}"></label>
-          <label>Παλιοί στόχοι m<input data-i="${i}" data-k="targets" type="text" inputmode="text" placeholder="π.χ. 2, 6.20" value="${t.targets ?? ''}"></label>
+          <label>Max m<input data-i="${i}" data-k="maxM" type="text" inputmode="text" value="${attr(t.maxM)}"></label>
+          <label>Πραγματικά m<input data-i="${i}" data-k="m" type="text" inputmode="text" value="${attr(t.m)}"></label>
+          <label>Παραγωγή (kg/hr)<input data-i="${i}" data-k="productionKgHr" type="text" inputmode="decimal" value="${attr(t.productionKgHr ?? DEFAULT_TANK_PRODUCTION[t.id])}"></label>
+          <label>tn / m<input data-i="${i}" data-k="tnm" type="text" inputmode="text" value="${attr(t.tnm)}"></label>
+          <label>1η σειρά<input data-i="${i}" data-k="fillOrder1" type="text" inputmode="numeric" placeholder="π.χ. 1" value="${attr(t.fillOrder1 ?? '')}"></label>
+          <label>1ος στόχος m<input data-i="${i}" data-k="fillTarget1" type="text" inputmode="text" placeholder="π.χ. 2,0" value="${attr(t.fillTarget1 ?? '')}"></label>
+          <label>2η σειρά<input data-i="${i}" data-k="fillOrder2" type="text" inputmode="numeric" placeholder="π.χ. 5" value="${attr(t.fillOrder2 ?? '')}"></label>
+          <label>2ος στόχος m<input data-i="${i}" data-k="fillTarget2" type="text" inputmode="text" placeholder="π.χ. 6,2" value="${attr(t.fillTarget2 ?? '')}"></label>
+          <label>Απλά βυτία × ${fmt(TANKER_TONS,1)} tn<input data-i="${i}" data-k="tankers" type="text" inputmode="numeric" value="${attr(t.tankers)}"></label>
+          <label>Παραγωγή 2ης πλήρωσης (kg/hr)<input data-i="${i}" data-k="productionKgHr2" type="text" inputmode="decimal" placeholder="Ίδια με 1η" value="${attr(t.productionKgHr2)}"></label>
+          <label>Παλιά σειρά<input data-i="${i}" data-k="order" type="text" inputmode="numeric" placeholder="π.χ. 1-5" value="${attr(t.order)}"></label>
+          <label>Παλιοί στόχοι m<input data-i="${i}" data-k="targets" type="text" inputmode="text" placeholder="π.χ. 2, 6.20" value="${attr(t.targets ?? '')}"></label>
           <div class="small-btns tankers-btns">
             <button class="tankerbtn" data-addtankers="${i}" data-step="1" type="button">+1 βυτίο</button>
             <button class="tankerbtn" data-addtankers="${i}" data-step="2" type="button">+2 βυτία</button>
             <button class="tankerbtn secondary" data-addtankers="${i}" data-step="-1" type="button">-1</button>
             <button class="tankerbtn secondary" data-cleartankers="${i}" type="button">Μηδέν</button>
           </div>
-          <div class="small-btns"><button class="maxbtn" data-max="${i}" type="button">MAX</button><button class="emptybtn" data-empty="${i}" type="button">EMPTY</button></div>
-          <div class="results">
-            Παραγωγή δεξαμενής: <b>${fmt(tankProduction(t),0)} kg/hr</b><br>
-            Πραγματικό: <b>${fmt(c.curT,2)} tn</b><br>
-            Βυτία για πρόγραμμα: <b>${c.tankerCount} × ${fmt(TANKER_TONS,1)} = ${fmt(c.tankerT,2)} tn έξτρα έξοδος</b><br>
-            <small>Αν ο στόχος έχει ήδη επιτευχθεί, τα βυτία δεν καθυστερούν την επόμενη δεξαμενή. Αλλιώς συνυπολογίζονται ως φόρτωση κατά την πλήρωση.</small><br>
-            Τελικός στόχος: <b>${fmt(c.lastTargetM,2)} m</b><br>
-            Λείπουν μέχρι στόχο χωρίς βυτία: <b>${fmt(c.missT,2)} tn</b><br>
-            Χρόνος χωρίς βυτία: <b>${dur(c.hours)}</b><br>
-            Πλήρωση: <b>${fmt(c.pct,1)}%</b>
+          <div class="sim-box">
+            <b>Ταυτόχρονη πλήρωση βυτίου</b>
+            <small>Μόνο τα βυτία που φορτώνονται κατά την αντίστοιχη πλήρωση προσθέτουν χρόνο.</small>
+            ${[1,2].map(n=>`<div class="sim-controls">
+              <label>${n}η πλήρωση — βυτία
+                <input data-i="${i}" data-k="simultaneous${n}" type="text" inputmode="numeric" value="${attr(t['simultaneous'+n])}">
+              </label>
+              <button type="button" class="sim-btn" data-sim-i="${i}" data-sim-phase="${n}">+1 ταυτόχρονο βυτίο</button>
+            </div>`).join('')}
           </div>
+          <div class="small-btns"><button class="maxbtn" data-max="${i}" type="button">MAX</button><button class="emptybtn" data-empty="${i}" type="button">EMPTY</button></div>
+          <div class="results">${tankResults(t,c)}</div>
         </div>
       </div>`;
     root.appendChild(card);
@@ -300,14 +358,31 @@ function render(){
   updateSchedule();
 }
 
+function tankResults(t,c){
+  return `Παραγωγή 1ης πλήρωσης: <b>${fmt(tankProduction(t),0)} kg/hr</b><br>
+    Παραγωγή 2ης πλήρωσης: <b>${fmt(tankProduction(t,2),0)} kg/hr</b><br>
+    Πραγματικό: <b>${fmt(c.curT,2)} tn</b><br>
+    Απλά βυτία: <b>${c.tankerCount} × 24,5 = ${fmt(c.tankerT,2)} tn</b> (χωρίς καθυστέρηση)<br>
+    Ταυτόχρονα: <b>${c.simultaneousCount} × 24,5 = ${fmt(c.simultaneousCount*TANKER_TONS,2)} tn</b><br>
+    Τελικός στόχος: <b>${fmt(c.lastTargetM,2)} m</b><br>
+    Λείπουν μέχρι στόχο χωρίς βυτία: <b>${fmt(c.missT,2)} tn</b><br>
+    Χρόνος χωρίς βυτία (με παραγωγή 1ης πλήρωσης): <b>${tankProduction(t)>0?dur(c.hours):'—'}</b><br>
+    Πλήρωση: <b>${fmt(c.pct,1)}%</b>`;
+}
+function refreshTankCard(i,card){
+  const t=state.tanks[i],c=tankCalc(t);
+  card.querySelector('.fill').style.height=c.pct+'%';
+  card.querySelector('.tank-text').innerHTML=`<div>${t.id}</div><div>${fmt(c.displayT,1)} tn</div><div>${fmt(c.displayM,2)} m</div>`;
+  card.querySelector('.results').innerHTML=tankResults(t,c);
+}
+
 function attachEvents(){
   document.querySelectorAll('input[data-i]').forEach(inp=>{
     inp.addEventListener('input', e=>{
       const i=Number(e.target.dataset.i), k=e.target.dataset.k;
       state.tanks[i][k] = e.target.value;
-      save(); updateSchedule();
+      save(); refreshTankCard(i,e.target.closest('.tank-card')); updateSchedule();
     });
-    inp.addEventListener('blur', ()=>render());
   });
   document.querySelectorAll('[data-max]').forEach(btn=>btn.onclick=()=>{ const i=Number(btn.dataset.max); state.tanks[i].m=state.tanks[i].maxM; save(); render(); });
   document.querySelectorAll('[data-empty]').forEach(btn=>btn.onclick=()=>{ const i=Number(btn.dataset.empty); state.tanks[i].m=0; save(); render(); });
@@ -315,6 +390,10 @@ function attachEvents(){
     const i=Number(btn.dataset.addtankers); const step=Number(btn.dataset.step);
     state.tanks[i].tankers = Math.max(0, Math.floor(num(state.tanks[i].tankers) + step));
     save(); render();
+  });
+  document.querySelectorAll('[data-sim-i]').forEach(btn=>btn.onclick=()=>{
+    const t=state.tanks[Number(btn.dataset.simI)],k='simultaneous'+btn.dataset.simPhase;
+    t[k]=countTankers(t[k])+1; save(); render();
   });
   document.querySelectorAll('[data-cleartankers]').forEach(btn=>btn.onclick=()=>{ const i=Number(btn.dataset.cleartankers); state.tanks[i].tankers=0; save(); render(); });
 }
@@ -333,7 +412,7 @@ function updateSchedule(){
   const bd = qs('totalBreakdown');
   if (bd) {
     const globalCount = Math.max(0, Math.floor(num(state.globalTankers)));
-    bd.innerHTML = calcs.map(t=>`<div><span>${t.id}</span>${fmt(t.calc.curT,2)} tn${t.calc.tankerCount ? `<small>+${t.calc.tankerCount} βυτ. στο πρόγραμμα</small>` : ''}</div>`).join('') +
+    bd.innerHTML = calcs.map(t=>`<div><span>${t.id}</span>${fmt(t.calc.curT,2)} tn${t.calc.tankerCount ? `<small>${t.calc.tankerCount} απλά βυτία</small>` : ''}${t.calc.simultaneousCount ? `<small>${t.calc.simultaneousCount} ταυτόχρονα βυτία</small>` : ''}</div>`).join('') +
       (globalCount ? `<div class="wide"><span>Γενικά βυτία</span>${globalCount} × ${fmt(TANKER_TONS,1)} = ${fmt(globalCount*TANKER_TONS,2)} tn<small>Χωρίς σύνδεση με συγκεκριμένη δεξαμενή</small></div>` : '');
   }
   const rawPlanEntries = calcs.flatMap(t=>fillPlans(t).map(plan=>({
@@ -342,62 +421,42 @@ function updateSchedule(){
     order: plan.order,
     targetM: plan.targetM
   }))).sort((a,b)=>a.order-b.order || a.id.localeCompare(b.id));
-  const seenByTank = {};
-  const planEntries = rawPlanEntries.map(entry=>{
-    seenByTank[entry.id] = (seenByTank[entry.id] || 0) + 1;
-    return {...entry, occurrence: seenByTank[entry.id], isRepeat: seenByTank[entry.id] > 1};
-  });
-  let elapsed=0; let rows=[];
-  const globalTankerCount = Math.max(0, Math.floor(num(state.globalTankers)));
-  const globalTankerTons = globalTankerCount * TANKER_TONS;
-  for(const [entryIndex, entry] of planEntries.entries()){
-    // Στην πρώτη προγραμματισμένη πλήρωση χρησιμοποιείται η δηλωμένη/υπολογιστική στάθμη.
-    // Στη δεύτερη πλήρωση της ίδιας δεξαμενής θεωρούμε ότι έχει αδειάσει και ξαναξεκινάει από 0.
-    const levelT = entry.isRepeat ? 0 : entry.calc.curT;
-    const startM = num(entry.tnm) > 0 ? levelT / num(entry.tnm) : 0;
-    const targetT = Math.min(entry.calc.maxT, entry.targetM * num(entry.tnm));
-    const fillMiss = Math.max(0, targetT - levelT);
-    // Βυτία σε δεξαμενή που είναι ήδη στον στόχο δεν καθυστερούν
-    // την επόμενη πλήρωση. Σε ενεργή πλήρωση θεωρούνται ταυτόχρονη εκροή.
-    // Τα βυτία μετριούνται μία φορά, στην πρώτη σειρά της δεξαμενής.
-    const tankerExtra = (!entry.isRepeat && fillMiss > 0.0001) ? entry.calc.tankerT : 0;
-    const globalExtra = entryIndex === 0 ? globalTankerTons : 0;
-    const miss = fillMiss + tankerExtra;
-    const rate = tankProduction(entry);
-    const h = rate>0 ? miss/(rate/1000) : 0;
-    if(miss > 0.0001) elapsed += h;
-    const end = new Date(start.getTime() + elapsed*3600000);
-    // Κρατάμε τη γραμμή και όταν η δεξαμενή είναι ήδη στον/πάνω από τον στόχο,
-    // ώστε το πρόγραμμα να μην φαίνεται άδειο και να δείχνει καθαρά ότι ο στόχος έχει καλυφθεί.
-    rows.push({
-      id:entry.id, order:entry.order, targetM:entry.targetM, miss, h, end, rate,
-      startM, isRepeat:entry.isRepeat, occurrence:entry.occurrence, fillNo: entry.plan.fillNo,
-      tankerCount: entry.isRepeat ? 0 : entry.calc.tankerCount,
-      tankerT: entry.isRepeat ? 0 : entry.calc.tankerT,
-      globalTankerCount: entryIndex === 0 ? globalTankerCount : 0,
-      globalTankerTons: globalExtra,
-      fillMiss, tankerExtra,
-      alreadyAtTarget: fillMiss <= 0.0001
-    });
+  const issues=sequenceIssues(rawPlanEntries);
+  // Ελέγχουμε και σειρές που δεν εμφανίστηκαν λόγω λάθους καταχώρισης.
+  for(const t of calcs){
+    for(const n of [1,2]){
+      const raw=String(t['fillOrder'+n]??'').trim();
+      const p=fillPlans(t).some(x=>x.fillNo===n);
+      if(raw && !p) issues.push(`${t.id}: έλεγξε τη ${n}η σειρά και τον στόχο.`);
+      if(countTankers(t['simultaneous'+n])&&!p) issues.push(`${t.id}: ταυτόχρονα βυτία χωρίς ${n}η σειρά.`);
+    }
   }
-  const invalidRate = rows.some(r=>r.miss>0.0001 && r.rate<=0);
-  qs('allFullTime').textContent = invalidRate ? 'Συμπλήρωσε παραγωγή kg/hr στις δεξαμενές' : rows.length ? `${dateFmt(rows[rows.length-1].end)} (${dur(elapsed)})` : 'Όλα στους στόχους / χωρίς σειρά';
+  const seenByTank={};
+  const usedPhase=new Set();
+  const planEntries=rawPlanEntries.map(entry=>{
+    const occurrence=seenByTank[entry.id]=(seenByTank[entry.id]||0)+1;
+    const fillNo=entry.plan.fillNo;
+    const phaseKey=entry.id+':'+fillNo;
+    const simultaneous=usedPhase.has(phaseKey)?0:countTankers(entry['simultaneous'+fillNo]);
+    usedPhase.add(phaseKey);
+    return {id:entry.id,order:entry.order,targetM:entry.targetM,
+      startM:occurrence===1?entry.calc.curM:0,tnm:num(entry.tnm),
+      rate:tankProduction(entry,fillNo),occurrence,fillNo,simultaneous,
+      ordinary:occurrence===1?entry.calc.tankerCount:0};
+  });
+  const rows=calculateTimeline(planEntries,start);
+  if(rows.some(r=>r.invalid)) issues.push('Συμπλήρωσε έγκυρο στόχο, tn/m και θετική παραγωγή.');
+  const last=rows.at(-1);
+  qs('allFullTime').textContent=issues.length?'Έλεγξε τις σειρές / τιμές — προσωρινή πρόβλεψη':last&&last.end?`${dateFmt(last.end)} (${dur(last.elapsed)})`:'Χωρίς σειρά';
+  qs('scheduleWarnings').innerHTML=issuesHTML(issues);
   const sch=qs('schedule');
-  sch.innerHTML = '<div class="schedule-row"><span>Σειρά</span><span>Δεξαμενή / στόχος</span><span>Λείπουν</span><span>Φτάνει στις</span></div>' +
-    (rows.length ? rows.map(r=>{
-      const tankerText = r.tankerCount
-        ? `<b>${r.tankerExtra > 0 ? "Ταυτόχρονη φόρτωση" : "Μελλοντική φόρτωση από γεμάτη δεξαμενή"}: ${r.tankerCount} βυτία (${fmt(r.tankerT,2)} tn).</b> `
-        : '';
-      const globalText = r.globalTankerCount
-        ? `<b>Γενικά προγραμματισμένα ${r.globalTankerCount} βυτία (${fmt(r.globalTankerTons,2)} tn) — χωρίς δηλωμένη ώρα.</b> `
-        : '';
-      const fillText = `από ${fmt(r.startM,2)}m μέχρι ${fmt(r.targetM,2)}m · ${fmt(r.rate,0)} kg/hr`;
-      const detailText = (r.tankerCount || r.globalTankerCount)
-        ? `<small>${r.tankerExtra > 0 ? "Τα βυτία προσθέτουν χρόνο μόνο στην ενεργή πλήρωση της δεξαμενής." : "Η δεξαμενή είναι ήδη στον στόχο: τα βυτία δεν καθυστερούν τις επόμενες δεξαμενές."} Τα γενικά βυτία δεν κατανέμονται αυτόματα.</small>`
-        : '';
-      const statusText = r.alreadyAtTarget ? ' <b>— στόχος ήδη καλυμμένος</b>' : ` — ${dur(r.h)}`;
-      return `<div class="schedule-row"><span class="badge">${r.order}</span><span>${r.id} ${r.fillNo ? r.fillNo+'η πλήρωση: ' : ''}${globalText}${tankerText}${fillText}${r.isRepeat ? ' <small>(ξανά από 0)</small>' : ''}${statusText}${detailText}</span><span>${fmt(r.miss,2)} tn</span><span>${dateFmt(r.end)}</span></div>`;
-    }).join('') : '<p>Βάλε 1η σειρά/στόχο και, αν χρειάζεται, 2η σειρά/στόχο. Παράδειγμα D1: 1η σειρά 1 στόχος 2,0m και 2η σειρά 5 στόχος 6,2m.</p>');
+  sch.innerHTML='<div class="schedule-row"><span>Σειρά</span><span>Δεξαμενή / στόχος</span><span>Παραγωγή</span><span>Φτάνει στις</span></div>'+
+    (rows.length?rows.map(r=>{
+      const tankerText=r.simultaneous?`<small class="sim-detail">Ταυτόχρονη πλήρωση βυτίου: ${r.simultaneous} × 24,5 tn (+${fmt(r.tankerExtra,2)} tn παραγωγής).</small>`:'';
+      const ordinaryText=r.ordinary?`<small>Απλά βυτία: ${r.ordinary} — χωρίς πρόσθετο χρόνο.</small>`:'';
+      const statusText=r.invalid?' — έλεγξε τις τιμές':r.miss<=0?' — στόχος ήδη καλυμμένος':` — ${dur(r.h)}`;
+      return `<div class="schedule-row"><span class="badge">${r.order}</span><span>${r.id} ${r.occurrence}η πλήρωση: από ${fmt(r.startM,2)}m μέχρι ${fmt(r.targetM,2)}m · ${fmt(r.rate,0)} kg/hr${r.occurrence>1?' (ξανά από 0)':''}${statusText}${tankerText}${ordinaryText}</span><span>${fmt(r.miss,2)} tn</span><span>${eta(r)}</span></div>`;
+    }).join(''):'<p>Βάλε 1η σειρά/στόχο και, αν χρειάζεται, 2η σειρά/στόχο.</p>');
   calculateQuick();
   save();
 }
@@ -420,7 +479,10 @@ qs('resetBtn').onclick=()=>{
       fillTarget1:'',
       fillOrder2:'',
       fillTarget2:'',
-      tankers:0
+      tankers:0,
+      simultaneous1:0,
+      simultaneous2:0,
+      productionKgHr2:''
     }));
     state={production:'6824',startTime:toLocalInput(new Date()),globalTankers:0,tanks:clearedTanks};
     save();

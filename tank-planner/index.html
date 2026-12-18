@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="style.css?v=4.3-quick-rate-visible" />
+  <link rel="stylesheet" href="style.css?v=4.8-total-fill" />
   <title>Πρόγραμμα Δεξαμενών Υποχλωριώδους Νατρίου</title>
 </head>
 <body>
@@ -46,11 +46,60 @@
     </section>
 
 
+    <section class="panel total-fill-panel" aria-labelledby="totalFillTitle">
+      <div class="total-fill-heading">
+        <h2 id="totalFillTitle">Συνολική πλήρωση δεξαμενών</h2>
+        <span class="total-fill-capacity">447,91 tn</span>
+      </div>
+      <p class="total-fill-caption">Z1 · Z2 · Z3 · D1 · D2 — ανεξάρτητα από τη σειρά.</p>
+      <div class="total-fill-grid">
+        <label for="totalFillStock">Τόνοι που έχω τώρα (tn)
+          <input id="totalFillStock" type="text" inputmode="decimal" placeholder="π.χ. 122" autocomplete="off" />
+        </label>
+        <label for="totalFillRate">Παραγωγή (kg/hr)
+          <input id="totalFillRate" type="text" inputmode="decimal" placeholder="π.χ. 5639" autocomplete="off" />
+        </label>
+        <div class="total-fill-date">
+          <label for="totalFillStart">Ημερομηνία / ώρα έναρξης</label>
+          <div class="total-fill-date-controls">
+            <input id="totalFillStart" type="datetime-local" />
+            <button type="button" id="totalFillNow">Τώρα</button>
+          </div>
+        </div>
+        <div class="total-fill-trucks">
+          <label for="totalFillTruckCount">Βυτία πριν τη συνολική πλήρωση (24,5 tn/βυτίο)
+            <input id="totalFillTruckCount" type="text" inputmode="numeric" value="0" autocomplete="off" />
+          </label>
+          <div class="total-fill-truck-buttons">
+            <button type="button" id="totalFillPlus1">+1 βυτίο</button>
+            <button type="button" id="totalFillPlus2">+2</button>
+            <button type="button" id="totalFillMinus1" class="secondary">−1</button>
+            <button type="button" id="totalFillZero" class="secondary">Μηδέν</button>
+          </div>
+        </div>
+      </div>
+      <div class="total-fill-results" aria-live="polite">
+        <p id="totalFillMessage">Συμπλήρωσε τους τόνους και την παραγωγή.</p>
+        <div id="totalFillResultBody" hidden>
+          <div class="total-fill-stats">
+            <div><span>Λείπουν για να γεμίσουν</span><strong id="totalFillMissing">—</strong></div>
+            <div><span>Συνολική παραγωγή με βυτία</span><strong id="totalFillRequired">—</strong></div>
+            <div class="total-fill-duration"><span>Χρόνος μέχρι την πλήρωση</span><strong id="totalFillDuration">—</strong></div>
+          </div>
+          <div class="total-fill-eta"><span>Γεμίζουν</span><strong id="totalFillETA">—</strong></div>
+        </div>
+      </div>
+      <div class="total-fill-bottom">
+        <small>Ανεξάρτητος υπολογισμός με σταθερή ή μέση παραγωγή. Υπολογίζονται μόνο τα βυτία που δηλώνεις εδώ.</small>
+        <button type="button" id="totalFillClear" class="secondary">Καθαρισμός</button>
+      </div>
+    </section>
+
     <div class="top-workspace">
       <section class="panel quick-panel">
         <div class="quick-heading">
           <div>
-            <h2>⚡ Γρήγορος υπολογισμός <small style="font-size:12px;color:#27744c;white-space:nowrap">v4.3</small></h2>
+            <h2>⚡ Γρήγορος υπολογισμός <small style="font-size:12px;color:#27744c;white-space:nowrap">v4.8</small></h2>
             <p>Προσωρινή προσομοίωση χωρίς αλλαγή στο κύριο πρόγραμμα.</p>
           </div>
           <div class="quick-actions">
@@ -58,7 +107,7 @@
             <button id="quickClearBtn" class="quick-clear" type="button">Καθαρισμός</button>
           </div>
         </div>
-        <div class="quick-help"><strong>Παραγωγή kg/hr ανά δεξαμενή:</strong> συμπλήρωσε το κίτρινο πεδίο δίπλα στη δεξαμενή. Βάλε ξεχωριστά kg/hr για κάθε δεξαμενή, τα πραγματικά μέτρα, τον στόχο που θέλεις να φτάσει η δεξαμενή και τις σειρές, π.χ. <b>1,3</b> για Z1 και <b>2</b> για Z2.</div>
+        <div class="quick-help"><strong>Παραγωγή kg/hr ανά δεξαμενή:</strong> συμπλήρωσε το κίτρινο πεδίο δίπλα στη δεξαμενή. Βάλε ξεχωριστά kg/hr για κάθε δεξαμενή, τα πραγματικά μέτρα, τον στόχο που θέλεις να φτάσει η δεξαμενή και τις σειρές, π.χ. <b>1,3</b> για Z1 και <b>2</b> για Z2. Τα ταυτόχρονα βυτία ισχύουν για κάθε σειρά της γραμμής. Για άλλη παραγωγή ή διαφορετικά βυτία σε επόμενη πλήρωση, πρόσθεσε ξεχωριστή γραμμή.</div>
         <div id="quickRows" class="quick-rows"></div>
         <button id="quickCalcBtn" class="quick-calc" type="button">Υπολογισμός χρόνου</button>
         <div id="quickResults" class="quick-results" aria-live="polite"></div>
@@ -66,12 +115,13 @@
 
       <section class="panel schedule-panel schedule-panel-top">
         <h2>Πρόγραμμα γεμίσματος</h2>
+        <div id="scheduleWarnings" aria-live="polite"></div>
         <div id="schedule" class="schedule"></div>
       </section>
     </div>
 
     <section class="summary two">
-      <div><span>Τρέχον απόθεμα & προγραμματισμένα βυτία</span><strong id="totalNow">-</strong></div>
+      <div><span>Τρέχον απόθεμα (χωρίς βυτία)</span><strong id="totalNow">-</strong></div>
       <div><span>Πότε φτάνουν όλοι οι στόχοι</span><strong id="allFullTime">-</strong></div>
     </section>
 
@@ -81,13 +131,14 @@
     </section>
 
     <section class="legend">
-      <span>Για κάθε δεξαμενή μπορείς να βάλεις 1η σειρά + 1ο στόχο m και 2η σειρά + 2ο στόχο m. Παράδειγμα D1: 1η σειρά 1 / στόχος 2,0m και 2η σειρά 5 / στόχος 6,2m. Στη 2η πλήρωση ξεκινά από 0. Η παλιά σειρά/στόχοι παραμένουν για συμβατότητα.</span>
+      <span>Για κάθε δεξαμενή μπορείς να βάλεις 1η σειρά + 1ο στόχο m και 2η σειρά + 2ο στόχο m. Παράδειγμα D1: 1η σειρά 1 / στόχος 2,0m και 2η σειρά 5 / στόχος 6,2m. Στη 2η πλήρωση ξεκινά από 0. Η παλιά σειρά/στόχοι παραμένουν για συμβατότητα. Τα απλά βυτία (+1 / +2) καταγράφονται χωρίς πρόσθετο χρόνο. Για φόρτωση κατά την πλήρωση βάλε μόνο τα «Ταυτόχρονα βυτία» στη σωστή σειρά (όχι και στα απλά). Οι παλιές καταχωρίσεις βυτίων διατηρούνται ως απλά βυτία και χρειάζονται έλεγχο. Οι χρόνοι είναι εκτιμήσεις με σταθερή παραγωγή και τη δηλωμένη εκροή, όχι όρια λειτουργίας.</span>
     </section>
 
     <section id="tanks" class="tank-grid"></section>
 
   </main>
 
-  <script src="app.js?v=4.3-quick-rate-visible"></script>
+  <script src="app.js?v=4.7-tanker-options"></script>
+  <script src="total-fill.js?v=4.8"></script>
 </body>
 </html>
